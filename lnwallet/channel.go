@@ -4429,11 +4429,46 @@ func (lc *LightningChannel) ProcessChanSyncMsg(ctx context.Context,
 		}
 	}
 
-	// If this is a taproot channel, then we expect that the remote party
-	// has sent the next verification nonce. If they haven't, then we'll
-	// bail out, otherwise we'll init our local session then continue as
-	// normal.
+	// If this is a taproot channel, then we expect the remote party to
+	// have sent the next verification nonce. We prioritize the new
+	// LocalNonces field over the legacy LocalNonce field for backwards
+	// compatibility. If no nonce is present, we'll bail out.
 	switch {
+	case lc.channelState.ChanType.IsTaproot() && msg.LocalNonces.IsSome():
+		// Handle the new LocalNonces field which contains a map of nonces.
+		noncesData, err := msg.LocalNonces.UnwrapOrErr(
+			fmt.Errorf("failed to unwrap LocalNonces"),
+		)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+
+		// Extract the nonce for the main commitment by looking up the
+		// funding TXID, as the commitment tx spends the funding outpoint.
+		var commitNonce *lnwire.Musig2Nonce
+		fundingTxid := lc.channelState.FundingOutpoint.Hash
+		if nonce, ok := noncesData.NoncesMap[fundingTxid]; ok {
+			n := nonce
+			commitNonce = &n
+		}
+
+		if commitNonce == nil {
+			return nil, nil, nil, fmt.Errorf(
+				"remote LocalNonces missing nonce "+
+					"for funding txid %v", fundingTxid,
+			)
+		}
+
+		if !lc.opts.skipNonceInit {
+			err = lc.InitRemoteMusigNonces(&musig2.Nonces{
+				PubNonce: *commitNonce,
+			})
+			if err != nil {
+				return nil, nil, nil, fmt.Errorf("unable to init "+
+					"remote nonce: %w", err)
+			}
+		}
+
 	case lc.channelState.ChanType.IsTaproot() && msg.LocalNonce.IsNone():
 		return nil, nil, nil, fmt.Errorf("remote verification nonce " +
 			"not sent")
