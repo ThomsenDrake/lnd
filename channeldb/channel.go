@@ -1910,7 +1910,8 @@ func (c *OpenChannel) ChanSyncMsg() (*lnwire.ChannelReestablish, error) {
 				"nonce: %w", err)
 		}
 
-		// Populate the legacy LocalNonce field for backwards compatibility.
+		// Populate the legacy LocalNonce field for backwards
+		// compatibility.
 		nextTaprootNonce = lnwire.SomeMusig2Nonce(nextNonce.PubNonce)
 
 		// Also populate the new LocalNonces field. For channel

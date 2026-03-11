@@ -3070,9 +3070,11 @@ func TestAddHTLCNegativeBalance(t *testing.T) {
 	require.ErrorIs(t, err, ErrBelowChanReserve)
 }
 
-// extractCommitmentNonce extracts the commitment nonce from a ChannelReestablish
-// message, prioritizing LocalNonces over the legacy LocalNonce field.
-func extractCommitmentNonce(t *testing.T, msg *lnwire.ChannelReestablish) lnwire.Musig2Nonce {
+// extractCommitmentNonce extracts the commitment nonce from a
+// ChannelReestablish message, prioritizing LocalNonces over the legacy
+// LocalNonce field.
+func extractCommitmentNonce(t *testing.T,
+	msg *lnwire.ChannelReestablish) lnwire.Musig2Nonce {
 	// Prefer LocalNonces if present
 	if msg.LocalNonces.IsSome() {
 		noncesData := msg.LocalNonces.UnwrapOrFail(t)
@@ -3651,7 +3653,9 @@ func TestChanSyncTaprootLocalNonces(t *testing.T) {
 			ctxb, &aliceEmptyMsg,
 		)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "remote verification nonce not sent")
+		require.Contains(
+			t, err.Error(), "remote verification nonce not sent",
+		)
 	})
 }
 

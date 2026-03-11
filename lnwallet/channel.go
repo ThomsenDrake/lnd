@@ -4435,7 +4435,8 @@ func (lc *LightningChannel) ProcessChanSyncMsg(ctx context.Context,
 	// compatibility. If no nonce is present, we'll bail out.
 	switch {
 	case lc.channelState.ChanType.IsTaproot() && msg.LocalNonces.IsSome():
-		// Handle the new LocalNonces field which contains a map of nonces.
+		// Handle the new LocalNonces field which contains a map
+		// of nonces.
 		noncesData, err := msg.LocalNonces.UnwrapOrErr(
 			fmt.Errorf("failed to unwrap LocalNonces"),
 		)
@@ -4444,7 +4445,8 @@ func (lc *LightningChannel) ProcessChanSyncMsg(ctx context.Context,
 		}
 
 		// Extract the nonce for the main commitment by looking up the
-		// funding TXID, as the commitment tx spends the funding outpoint.
+		// funding TXID, as the commitment tx spends the funding
+		// outpoint.
 		var commitNonce *lnwire.Musig2Nonce
 		fundingTxid := lc.channelState.FundingOutpoint.Hash
 		if nonce, ok := noncesData.NoncesMap[fundingTxid]; ok {
@@ -4464,8 +4466,9 @@ func (lc *LightningChannel) ProcessChanSyncMsg(ctx context.Context,
 				PubNonce: *commitNonce,
 			})
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("unable to init "+
-					"remote nonce: %w", err)
+				return nil, nil, nil, fmt.Errorf(
+					"unable to init remote nonce: %w", err,
+				)
 			}
 		}
 
