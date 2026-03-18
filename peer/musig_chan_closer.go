@@ -130,6 +130,14 @@ func (m *MusigChanCloser) InitRemoteNonce(nonce *musig2.Nonces) {
 	m.remoteNonce = nonce
 }
 
+// InvalidateNonce clears the cached local nonce, forcing a fresh nonce to be
+// generated on the next call to ClosingNonce. This prevents nonce reuse across
+// RBF iterations.
+func (m *MusigChanCloser) InvalidateNonce() {
+	m.localNonce = nil
+	m.musigSession = nil
+}
+
 // A compile-time assertion to ensure MusigChanCloser implements the
 // chancloser.MusigSession interface.
 var _ chancloser.MusigSession = (*MusigChanCloser)(nil)
