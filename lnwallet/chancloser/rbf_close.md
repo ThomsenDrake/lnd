@@ -326,7 +326,7 @@ For taproot channels:
 - ClosingComplete messages MUST use PartialSigWithNonce (includes next nonce
   bundled with signature)
 - ClosingSig messages MUST use PartialSig with separate NextCloseeNonce field
-- Terminal offers (final RBF attempts) MAY omit next nonces to signal finality
+- ClosingSig messages MUST always include NextCloseeNonce for RBF readiness
 
 ### Implementation Notes for Nonce Handling
 
@@ -335,23 +335,28 @@ depending on our role:
 
 **When we're the Closer (LocalMusigSession)**:
 1. During `ShutdownReceived`: Store their closee nonce in `NonceState.RemoteCloseeNonce`
-2. During `SendOfferEvent`: Call `initLocalMusigCloseeNonce` with stored closee nonce
-3. During `LocalSigReceived` (when receiving their ClosingSig):
-   - Use the CURRENT `NonceState.RemoteCloseeNonce` for signature verification
-   - AFTER verification succeeds, update with `NextCloseeNonce` for future RBF
+2. During `SendOfferEvent`: Call `initLocalMusigCloseeNonce` with stored closee nonce,
+   generate JIT closer nonce via `ClosingNonce()`, sign via `ProposalClosingOpts()`
+3. Store the full `MusigPartialSig` in `LocalOfferSent` state to avoid re-signing
+4. During `LocalSigReceived` (when receiving their ClosingSig):
+   - Use the stored `MusigPartialSig` via `CombineClosingOpts()` — no second signing
+   - AFTER `CompleteCooperativeClose` succeeds, call `InvalidateNonce()` to force
+     fresh nonce generation for the next RBF round
+   - Update `NonceState.RemoteCloseeNonce` with `NextCloseeNonce` for future RBF
 
 **When we're the Closee (RemoteMusigSession)**:
-1. Our closee nonce was sent in our `shutdown` message
-2. During `OfferReceivedEvent`: Receive their JIT closer nonce in `ClosingComplete`
-3. Call `initRemoteMusigCloserNonce` with their closer nonce before signing
+1. Our closee nonce was generated during shutdown and sent in the `Shutdown` message
+2. During `OfferReceivedEvent`: Receive their JIT closer nonce in `ClosingComplete`,
+   call `initRemoteMusigCloserNonce`, then sign via `ProposalClosingOpts()`
+3. After signing, call `InvalidateNonce()` before generating the next closee nonce
+4. `createClosingSigMessage` calls `ClosingNonce()` which generates a fresh nonce
+   for `NextCloseeNonce` in `ClosingSig`
 
-**Critical Ordering Requirement**: The `NextCloseeNonce` from `ClosingSig` must NOT
-be applied until AFTER the current signature verification completes. Premature
-rotation causes signature combination failure.
-
-The nonce from `PartialSigWithNonce` in `closing_complete` is stored but not
-immediately used with `InitRemoteNonce` - it's used when we need to sign as the
-closee in the next round.
+**Nonce Safety**: Each RBF round uses a unique nonce. The `InvalidateNonce()` call
+clears the cached nonce after signing, ensuring `ClosingNonce()` generates fresh
+on the next round. The closer's `MusigPartialSig` is stored in state so
+`LocalOfferSent` can combine signatures without calling `CreateCloseProposal` a
+second time (which would reuse the nonce).
 
 ### Helper Function Reference
 
