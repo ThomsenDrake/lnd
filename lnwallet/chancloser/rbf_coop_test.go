@@ -3202,7 +3202,7 @@ func TestLocalOfferSentUsesStoredSig(t *testing.T) {
 		ProposedFee:       btcutil.Amount(1000),
 		ProposedFeeRate:   chainfee.FeePerKwFloor.FeePerVByte(),
 		LocalSig:          localSchnorrSig,
-		LocalMusigSig: fn.Some(lnwallet.MusigPartialSig{}),
+		LocalMusigSig:     fn.Some(lnwallet.MusigPartialSig{}),
 	}
 
 	// The environment needs both musig sessions set for taproot path.
